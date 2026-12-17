@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Хеш-таблица с открытой адресацией (Курсовая работа)</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="container">
+  <h1>Хеш-таблица с открытой адресацией</h1>
+  <div class="subtitle">Курсовая работа, тема 18 (линейное, квадратичное пробирование, двойное хеширование)</div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('vis', this)">1. Визуализация и кластеры</button>
+    <button class="tab-btn" onclick="switchTab('app', this)">2. Прикладная задача (Реестр)</button>
+    <button class="tab-btn" onclick="switchTab('cmp', this)">3. Сравнение стратегий</button>
+  </div>
+
+  <div id="tab-vis" class="panel active">
+    <div class="row">
+      Стратегия:
+      <select id="vis-strat">
+        <option value="linear">Линейное пробирование</option>
+        <option value="quadratic">Квадратичное пробирование</option>
+        <option value="double">Двойное хеширование</option>
+      </select>
+      &nbsp;Емкость m: <input id="vis-cap" type="number" value="16" min="3" max="64" style="width:55px">
+      <button onclick="resetTable()">Пересоздать</button>
+      <button onclick="loadDemo()">Демо коллизий</button>
+    </div>
+    <div class="row">
+      Ключ: <input id="vis-key" style="width:120px" placeholder="напр. 37">
+      Значение: <input id="vis-val" style="width:130px" placeholder="опционально">
+      <button onclick="runOp('insert')">Вставить</button>
+      <button onclick="runOp('search')">Найти</button>
+      <button onclick="runOp('delete')">Удалить</button>
+    </div>
+    <div class="info-box">
+      Заполнено: <b id="st-size">0 / 16</b> |
+      Коэффициент заполнения (alpha): <b id="st-alpha">0.00</b>
+      <progress id="st-bar" value="0" max="1" style="width:100px;vertical-align:middle;"></progress> |
+      Кластеры (длина &ge; 2): <b id="st-clusters">нет</b>
+    </div>
+    <div class="legend">
+      <span><i class="box-mark" style="background:#f9f9f9"></i>Пусто</span>
+      <span><i class="box-mark" style="background:#cfe2ff"></i>Занято</span>
+      <span><i class="box-mark" style="background:#f8d7da"></i>Кластер</span>
+      <span><i class="box-mark" style="background:#fff3cd"></i>Удалено (Tombstone)</span>
+      <span><i class="box-mark" style="background:#d1e7dd"></i>Текущая проба</span>
+    </div>
+    <div id="vis-grid" class="grid"></div>
+    <div id="vis-log" class="log">Готово к работе. Нажмите «Демо коллизий» или введите ключ.</div>
+  </div>
+
+  <div id="tab-app" class="panel">
+    <div class="row">
+      № зачетки: <input id="app-key" style="width:120px" placeholder="напр. 24101">
+      ФИО / Группа: <input id="app-val" style="width:180px" placeholder="Иванов И. (гр. 543)">
+      <button onclick="runApplied('insert')">Добавить</button>
+      <button onclick="runApplied('search')">Найти</button>
+      <button onclick="runApplied('delete')">Удалить</button>
+    </div>
+    <div id="app-status" class="info-box">Прикладная задача: реестр зачетных книжек (m = 23, двойное хеширование)</div>
+    <table><thead><tr><th>Ячейка</th><th>Статус</th><th>№ зачетки</th><th>ФИО / Группа</th></tr></thead><tbody id="app-tbody"></tbody></table>
+  </div>
+
+  <div id="tab-cmp" class="panel">
+    <div class="row">
+      <button onclick="runBench()">Запустить сравнение стратегий (m = 211)</button>
+      <span id="cmp-info">Среднее число проб при неудачном поиске (alpha = 0.1 ... 0.9)</span>
+    </div>
+    <svg id="cmp-svg" viewBox="0 0 760 320"></svg>
+  </div>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

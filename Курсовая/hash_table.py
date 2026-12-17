@@ -196,6 +196,116 @@ class HashTable:
             return self.size / self.capacity
         return 0.0
 
+    def find_clusters(self, min_len=2):
+        """
+        Поиск непрерывных циклических кластеров (скоплений) занятых или DELETED-ячеек.
+        Возвращает список кортежей (start_idx, length) с length >= min_len.
+        """
+        mask = [not slot.is_empty() for slot in self.slots]
+        if not any(mask):
+            return []
+        if all(mask):
+            return [(0, self.capacity)] if self.capacity >= min_len else []
+
+        first_empty = mask.index(False)
+        clusters = []
+        cur_len = 0
+        cur_start = -1
+        for step in range(self.capacity):
+            idx = (first_empty + 1 + step) % self.capacity
+            if mask[idx]:
+                if cur_len == 0:
+                    cur_start = idx
+                cur_len += 1
+            elif cur_len > 0:
+                if cur_len >= min_len:
+                    clusters.append((cur_start, cur_len))
+                cur_len = 0
+        if cur_len >= min_len:
+            clusters.append((cur_start, cur_len))
+        return clusters
+
+    def get_cluster_indices(self, min_len=2):
+        """Множество индексов всех ячеек, входящих в кластеры длины >= min_len."""
+        indices = set()
+        for start, length in self.find_clusters(min_len=min_len):
+            for offset in range(length):
+                indices.add((start + offset) % self.capacity)
+        return indices
+
+    def trace_insert(self, key, value=None):
+        """Вставка с пошаговой трассировкой проб [(step, idx, status, action), ...]."""
+        if value is None:
+            value = key
+        trace = []
+        first_del = None
+        for i in range(self.capacity):
+            idx = self._get_probe_index(key, i)
+            slot = self.slots[idx]
+            if slot.is_occupied():
+                if slot.key == key:
+                    slot.value = value
+                    trace.append((i, idx, "OCCUPIED", "Ключ найден: обновление значения"))
+                    return True, trace
+                trace.append((i, idx, "OCCUPIED", f"Коллизия (занято '{slot.key}')"))
+            elif slot.is_deleted:
+                if first_del is None:
+                    first_del = idx
+                trace.append((i, idx, "DELETED", "Встречен Tombstone (идем дальше)"))
+            else:
+                tgt = first_del if first_del is not None else idx
+                self.slots[tgt].key = key
+                self.slots[tgt].value = value
+                self.slots[tgt].is_deleted = False
+                self.size += 1
+                msg = f"Запись в Tombstone [{tgt}]" if first_del is not None else "Свободно: запись элемента"
+                trace.append((i, idx, "EMPTY", msg))
+                return True, trace
+        if first_del is not None:
+            self.slots[first_del].key = key
+            self.slots[first_del].value = value
+            self.slots[first_del].is_deleted = False
+            self.size += 1
+            trace.append((self.capacity, first_del, "DELETED", f"Вставка в сохраненный Tombstone [{first_del}]"))
+            return True, trace
+        return False, trace
+
+    def trace_search(self, key):
+        """Поиск с пошаговой трассировкой проб."""
+        trace = []
+        for i in range(self.capacity):
+            idx = self._get_probe_index(key, i)
+            slot = self.slots[idx]
+            if slot.is_empty():
+                trace.append((i, idx, "EMPTY", "Пусто: ключ отсутствует"))
+                return None, trace
+            if slot.is_occupied() and slot.key == key:
+                trace.append((i, idx, "OCCUPIED", f"Найдено значение '{slot.value}'"))
+                return slot.value, trace
+            st = "DELETED" if slot.is_deleted else "OCCUPIED"
+            trace.append((i, idx, st, "Tombstone: идем дальше" if slot.is_deleted else f"Мимо ('{slot.key}' != '{key}')"))
+        return None, trace
+
+    def trace_delete(self, key):
+        """Удаление с пошаговой трассировкой проб."""
+        trace = []
+        for i in range(self.capacity):
+            idx = self._get_probe_index(key, i)
+            slot = self.slots[idx]
+            if slot.is_empty():
+                trace.append((i, idx, "EMPTY", "Пусто: удалять нечего"))
+                return False, trace
+            if slot.is_occupied() and slot.key == key:
+                slot.key = None
+                slot.value = None
+                slot.is_deleted = True
+                self.size -= 1
+                trace.append((i, idx, "DELETED", "Удалено: установлен маркер Tombstone"))
+                return True, trace
+            st = "DELETED" if slot.is_deleted else "OCCUPIED"
+            trace.append((i, idx, st, "Проход мимо ячейки"))
+        return False, trace
+
     def print_table(self):
         """Наглядный вывод содержимого таблицы в консоль."""
         print("-" * 55)

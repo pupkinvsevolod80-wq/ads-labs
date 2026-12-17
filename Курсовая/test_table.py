@@ -107,6 +107,31 @@ class TestHashTable(unittest.TestCase):
         ht.delete("k0")
         self.assertAlmostEqual(ht.load_factor(), 0.4)
 
+    def test_07_cyclic_clusters(self):
+        """Проверка обнаружения циклических кластеров (включая переход через границу массива)."""
+        ht = HashTable(capacity=7, strategy="linear")
+        ht.insert(6, "a")
+        ht.insert(13, "b")
+        ht.insert(20, "c")
+        clusters = ht.find_clusters(min_len=2)
+        self.assertEqual(clusters, [(6, 3)])
+
+    def test_08_trace_operations(self):
+        """Проверка пошаговой трассировки insert / search / delete."""
+        ht = HashTable(capacity=11, strategy="linear")
+        ok, tr_ins = ht.trace_insert(5, "V5")
+        self.assertTrue(ok)
+        self.assertEqual(len(tr_ins), 1)
+        ok2, tr_ins2 = ht.trace_insert(16, "V16")
+        self.assertTrue(ok2)
+        self.assertEqual(len(tr_ins2), 2)
+        val, tr_srch = ht.trace_search(16)
+        self.assertEqual(val, "V16")
+        self.assertEqual(len(tr_srch), 2)
+        ok_del, tr_del = ht.trace_delete(5)
+        self.assertTrue(ok_del)
+        self.assertEqual(tr_del[-1][2], "DELETED")
+
 
 if __name__ == "__main__":
     unittest.main()
